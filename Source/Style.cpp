@@ -8,10 +8,22 @@ const char* cardName (int id)
     static const char* n[] = { "COVER", "WAVE", "BEAT", "MIDI", "SCOPE", "BASS", "LEVELS",
                                "VECTOR", "RADIAL", "SPECTRUM", "ORBIT", "TRACK", "DOTS",
                                "PIANO", "TEMPO", "VINYL", "SPECTROGRAM", "STEPS",
-                               "EQ", "STEREO", "TEXT", "PULSE", "CHORD" };
+                               "EQ", "STEREO", "TEXT", "PULSE", "CHORD",
+                               "HIGHWAY", "PARTICLES", "LAYERS", "TIMECODE", "INFO", "MIRROR",
+                               "TRACKER", "SPINE", "PENDANT", "PLANET", "LASER" };
     return isPositiveAndBelow (id, (int) kNumCards) ? n[id] : "?";
 }
-bool cardIsWide (int id) { return id == cardBeat || id == cardMidi || id == cardWave || id == cardSpectrogram; }
+bool cardIsWide (int id)
+{
+    switch (id)
+    {
+        case cardBeat: case cardMidi: case cardWave: case cardSpectrogram:
+        case cardHighway: case cardParticles: case cardLayers: case cardTimecode:
+        case cardMirror: case cardTracker: case cardPendant: case cardPlanet:
+            return true;
+        default: return false;
+    }
+}
 
 const char* aspectName (int a)
 {
@@ -30,9 +42,16 @@ Point<int> aspectSize (int a)
 }
 const char* backgroundName (int b)
 {
-    static const char* n[] = { "Solid", "Gradient", "Mesh", "Dots", "Grid", "Stripes", "Pattern", "Image" };
+    static const char* n[] = { "Solid", "Gradient", "Mesh", "Dots", "Grid", "Stripes", "Pattern", "Image",
+                               "Contour lines", "Aurora", "Light flares", "Paper", "Stars" };
     return n[jlimit (0, (int) kNumBackgrounds - 1, b)];
 }
+const char* frameName (int f)
+{
+    static const char* n[] = { "Box", "Brackets (HUD)", "Angled", "Minimal ticks", "Sketch", "No frame" };
+    return n[jlimit (0, (int) kNumFrames - 1, f)];
+}
+
 const char* patternName (int p)
 {
     static const char* n[] = { "Stars", "Hearts", "Sparkles", "Notes", "Smileys" };
@@ -48,7 +67,8 @@ const char* zoomModeName (int m)
 const char* introName (int i)
 {
     static const char* n[] = { "NONE", "SLAM", "TYPEWRITER", "GLITCH", "COUNTDOWN", "CARD DEAL", "IRIS",
-                               "FADE IN", "FADE FROM WHITE", "ZOOM IN", "ZOOM OUT", "SLIDE UP", "WIPE", "SPIN" };
+                               "FADE IN", "FADE FROM WHITE", "ZOOM IN", "ZOOM OUT", "SLIDE UP", "WIPE", "SPIN",
+                               "FLARE", "HUD BOOT" };
     return n[jlimit (0, (int) kNumIntros - 1, i)];
 }
 const char* introDescription (int i)
@@ -66,7 +86,9 @@ const char* introDescription (int i)
                                "The reel settles in from a close-up",
                                "The reel slides up from the bottom",
                                "The reel is wiped on from left to right",
-                               "The reel spins and pops into place" };
+                               "The reel spins and pops into place",
+                               "Light streaks sweep in and reveal the title",
+                               "Sci-fi HUD locks on, reads out your beat, then opens up" };
     return n[jlimit (0, (int) kNumIntros - 1, i)];
 }
 
@@ -77,14 +99,25 @@ namespace
 
     const char* names[kNumLooks] = { "PAPER", "NIGHT BLOOM", "STUDIO", "TERMINAL", "BUBBLEGUM", "DEEP SEA",
                                      "SUNSET", "ICE", "GOLD RUSH", "ACID", "LAVENDER", "GOTHIC",
-                                     "VAPORWAVE", "MINT", "NEON CITY", "SAKURA", "CARBON", "ARCADE" };
+                                     "VAPORWAVE", "MINT", "NEON CITY", "SAKURA", "CARBON", "ARCADE",
+                                     "HIGHWAY", "BLUEPRINT", "HUD", "EDITORIAL", "TRACKER", "CHROME",
+                                     "OBSERVATORY", "AURORA" };
 
-    uint32 defaultCards()
+    uint64 defaultCards()
     {
-        uint32 m = 0;
+        uint64 m = 0;
         for (int id : { cardBeat, cardMidi, cardLevels, cardScope, cardRadial, cardVector, cardBass, cardOrbit })
-            m |= 1u << id;
+            m |= (uint64) 1 << id;
         return m;
+    }
+
+    /** Card set + order for looks that were designed around specific cards. */
+    void lookCardSet (Style& s, std::initializer_list<int> ids)
+    {
+        s.lookCards = 0;
+        StringArray order;
+        for (int id : ids) { s.lookCards |= (uint64) 1 << id; order.add (String (id)); }
+        s.lookOrder = order.joinIntoString (",");
     }
 
     void colourToVar (DynamicObject& o, const char* k, Colour col) { o.setProperty (k, col.toDisplayString (true)); }
@@ -130,6 +163,46 @@ Style makeLook (int i)
         case 15: set (0xFFF1F2, 0xFFE4E6, 0xFFFFFF, 0xF9A8D4, 0x4C1D3D, 0xB4839F, 0xEC4899, 0xA78BFA, bgPattern, 20, 1.5f, 0,  0.92f, false, 8, 0); s.pattern = patSparkle; break;
         case 16: set (0x0A0A0A, 0x121212, 0x141414, 0x2A2A2A, 0xEDEDED, 0x7A7A7A, 0xFFFFFF, 0xFF3B30, bgStripes,  6, 1.0f, 0,  1.0f,  false, 2, 6); break;
         case 17: set (0x0B0B2B, 0x15154A, 0x10103A, 0xFFD400, 0xFFFFFF, 0x8C8CC8, 0xFFD400, 0xFF2E63, bgDots,     0, 3.0f, 8,  1.0f,  false, 7, 6); break;
+        case 18: // HIGHWAY - light rhythm-game road
+            set (0xECEDF2, 0xE2E3EB, 0xFFFFFF, 0xC9C3DA, 0x3A2A55, 0x9A92AE, 0x9B4DCA, 0xE4572E, bgSolid,   8, 1.0f, 0,  0.55f, false, 3, 0);
+            s.frame = frameMinimal;
+            lookCardSet (s, { cardHighway, cardSpine, cardEq, cardChord });
+            break;
+        case 19: // BLUEPRINT - cyanotype print, line art, torn paper
+            set (0x1D3F8F, 0x163274, 0x1D3F8F, 0xE6ECF7, 0xEEF3FB, 0xA9BCE0, 0xFFFFFF, 0x9CC3FF, bgPaper,  10, 2.0f, 0,  0.0f,  false, 6, 6);
+            s.frame = frameSketch; s.grain = 0.35f; s.tornEdges = true;
+            lookCardSet (s, { cardTempo, cardSteps, cardVinyl, cardPiano, cardEq, cardLevels });
+            break;
+        case 20: // HUD - red sci-fi readout
+            set (0x050505, 0x1C0003, 0x0A0A0A, 0xC8102E, 0xF2F2F2, 0x8A8A8A, 0xFF1E2D, 0xFFFFFF, bgStars,   0, 1.5f, 0,  0.0f,  true,  6, 6);
+            s.frame = frameBrackets; s.scanlines = 0.12f; s.vignette = 0.5f;
+            lookCardSet (s, { cardParticles, cardLayers, cardWave, cardTimecode });
+            break;
+        case 21: // EDITORIAL - white poster, thin lines, contours
+            set (0xF4F4F1, 0xE8E8E4, 0xFFFFFF, 0x111111, 0x111111, 0x7A7A7A, 0x111111, 0x5A5A5A, bgContours, 0, 1.2f, 0, 0.0f, false, 3, 0);
+            s.frame = frameMinimal; s.grain = 0.08f;
+            lookCardSet (s, { cardMirror, cardTimecode, cardInfo, cardScope });
+            break;
+        case 22: // TRACKER - old-school music tracker
+            set (0x1F2733, 0x141A22, 0x0A0E14, 0x5A6B82, 0xE8ECF2, 0x6F7E95, 0xF2C14E, 0x4FC3F7, bgSolid,   2, 2.0f, 0,  1.0f,  false, 7, 6);
+            s.frame = frameAngled; s.scanlines = 0.18f;
+            lookCardSet (s, { cardInfo, cardScope, cardBass, cardTracker });
+            break;
+        case 23: // CHROME - glossy pink on black
+            set (0x000000, 0x1A0012, 0x12000C, 0xFF2BD6, 0xFFE6FA, 0xA0608F, 0xFF2BD6, 0xFF9CEB, bgFlare,  16, 1.5f, 0,  0.55f, true,  1, 6);
+            s.frame = frameNone; s.vignette = 0.6f;
+            lookCardSet (s, { cardPendant, cardLaser, cardPulse, cardLevels });
+            break;
+        case 24: // OBSERVATORY - monochrome planet + spectrogram
+            set (0x000000, 0x0A0A0A, 0x000000, 0x3A3A3A, 0xE0E0E0, 0x7A7A7A, 0xFFFFFF, 0x9A9A9A, bgStars,   0, 1.0f, 0,  0.0f,  false, 6, 6);
+            s.frame = frameNone; s.grain = 0.12f;
+            lookCardSet (s, { cardPlanet, cardSpectrogram, cardLevels });
+            break;
+        case 25: // AURORA - night sky, ASCII glow
+            set (0x061226, 0x0D2C3D, 0x061019, 0x1FB8AE, 0xE8FFFD, 0x6FA9B5, 0x2EF2E0, 0xFF4F9A, bgAurora, 12, 1.0f, 0,  0.6f,  true,  1, 6);
+            s.frame = frameMinimal; s.ascii = 0.45f;
+            lookCardSet (s, { cardLayers, cardEq, cardPulse, cardChord, cardLaser });
+            break;
         default: break;
     }
     s.footerText = "MADE WITH BEATREEL";
@@ -188,6 +261,8 @@ void Style::copyLookFrom (const Style& o)
     pattern = o.pattern; radius = o.radius; border = o.border; shadow = o.shadow;
     cardAlpha = o.cardAlpha; glow = o.glow; titleFont = o.titleFont; bodyFont = o.bodyFont;
     titleFontPath = {}; bodyFontPath = {};
+    frame = o.frame; grain = o.grain; scanlines = o.scanlines; vignette = o.vignette; ascii = o.ascii;
+    tornEdges = o.tornEdges; lookCards = o.lookCards; lookOrder = o.lookOrder;
 }
 
 void randomise (Style& s, Random& rng)
@@ -202,8 +277,14 @@ void randomise (Style& s, Random& rng)
     s.accent = rotate (s.accent); s.accent2 = rotate (s.accent2);
     if (rng.nextFloat() < 0.5f) { s.bg2 = rotate (s.bg2); }
 
-    static const int bgs[] = { bgSolid, bgGradient, bgMesh, bgDots, bgGrid, bgStripes, bgPattern };
-    s.background = bgs[rng.nextInt (7)];
+    static const int bgs[] = { bgSolid, bgGradient, bgMesh, bgDots, bgGrid, bgStripes, bgPattern, bgContours, bgAurora, bgFlare, bgPaper, bgStars };
+    s.background = bgs[rng.nextInt (12)];
+    s.frame = rng.nextInt (kNumFrames);
+    s.grain = rng.nextFloat() < 0.4f ? 0.1f + rng.nextFloat() * 0.25f : 0.0f;
+    s.scanlines = rng.nextFloat() < 0.25f ? 0.12f : 0.0f;
+    s.vignette = rng.nextFloat() < 0.4f ? 0.4f : 0.0f;
+    s.ascii = s.background == bgAurora && rng.nextBool() ? 0.4f : 0.0f;
+    s.tornEdges = s.background == bgPaper && rng.nextBool();
     s.pattern = rng.nextInt (kNumPatterns);
     s.radius = (float) (rng.nextInt (5) * 5);
     s.shadow = rng.nextFloat() < 0.4f ? 8.0f : 0.0f;
@@ -214,8 +295,8 @@ void randomise (Style& s, Random& rng)
 
     // cards: 1–2 wide, 3–6 small
     s.cards = 0;
-    std::vector<int> wide { cardBeat, cardMidi, cardWave, cardSpectrogram }, small;
-    for (int i = 0; i < kNumCards; ++i) if (! cardIsWide (i)) small.push_back (i);
+    std::vector<int> wide, small;
+    for (int i = 0; i < kNumCards; ++i) (cardIsWide (i) ? wide : small).push_back (i);
     auto shuffle = [&] (std::vector<int>& v) { for (int i = (int) v.size() - 1; i > 0; --i) std::swap (v[(size_t) i], v[(size_t) rng.nextInt (i + 1)]); };
     shuffle (wide); shuffle (small);
     const int nw = 1 + rng.nextInt (2), ns = 3 + rng.nextInt (4);
@@ -241,6 +322,9 @@ var Style::toVar() const
     o->setProperty ("bgImagePath", bgImagePath); o->setProperty ("bgImageDim", bgImageDim);
     o->setProperty ("title", title); o->setProperty ("subtitle", subtitle);
     o->setProperty ("cards", (int64) cards);
+    o->setProperty ("frame", frame); o->setProperty ("grain", grain); o->setProperty ("scanlines", scanlines);
+    o->setProperty ("vignette", vignette); o->setProperty ("ascii", ascii); o->setProperty ("tornEdges", tornEdges);
+    o->setProperty ("lookCards", (int64) lookCards); o->setProperty ("lookOrder", lookOrder);
     o->setProperty ("cardOrder", cardOrder);
     o->setProperty ("zoomMode", zoomMode); o->setProperty ("zoomSteps", (int64) zoomSteps);
     o->setProperty ("zoomNudgeMs", zoomNudgeMs); o->setProperty ("zoomLength", zoomLength);
@@ -273,7 +357,12 @@ void Style::fromVar (const var& v)
     titleFontPath = get ("titleFontPath", titleFontPath).toString(); bodyFontPath = get ("bodyFontPath", bodyFontPath).toString();
     bgImagePath = get ("bgImagePath", bgImagePath).toString(); bgImageDim = get ("bgImageDim", bgImageDim);
     title = get ("title", title).toString(); subtitle = get ("subtitle", subtitle).toString();
-    cards = (uint32) (int64) get ("cards", (int64) cards);
+    cards = (uint64) (int64) get ("cards", (int64) cards);
+    frame = jlimit (0, (int) kNumFrames - 1, (int) get ("frame", frame));
+    grain = jlimit (0.0f, 1.0f, (float) get ("grain", grain)); scanlines = jlimit (0.0f, 1.0f, (float) get ("scanlines", scanlines));
+    vignette = jlimit (0.0f, 1.0f, (float) get ("vignette", vignette)); ascii = jlimit (0.0f, 1.0f, (float) get ("ascii", ascii));
+    tornEdges = get ("tornEdges", tornEdges);
+    lookCards = (uint64) (int64) get ("lookCards", (int64) lookCards); lookOrder = get ("lookOrder", lookOrder).toString();
     cardOrder = get ("cardOrder", cardOrder).toString();
     zoomMode = jlimit (0, (int) kNumZoomModes - 1, (int) get ("zoomMode", zoomMode));
     zoomSteps = (uint32) (int64) get ("zoomSteps", (int64) zoomSteps) & 0xffffu;

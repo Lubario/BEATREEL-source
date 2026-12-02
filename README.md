@@ -2,18 +2,18 @@
 
 **Turn any beat into a reel, right inside your DAW.**
 
-BEATREEL sits on your master track and records your beat bit-for-bit. It turns the recording into a ready-to-post video: animated cards with the waveform, the bass, the beat and the MIDI, in 18 looks you can make your own.
+BEATREEL sits on your master track and records your beat bit-for-bit. It turns the recording into a ready-to-post video: animated cards with the waveform, the bass, the beat and the MIDI, in 26 looks you can make your own.
 
 - **One click REC**: records one loop of your DAW and stops by itself at the loop end. It also captures your DAW's export (offline render).
 - **Load your .mid** for the piano-roll card. Add your own fonts (.ttf / .otf).
 - **9:16, 4:5, 1:1 and 16:9** videos (1080p) with the original audio.
-- **18 looks**, your own colours, backgrounds (solid, gradient, mesh, dots, grid, stripes, patterns, your own image) and presets.
+- **26 looks**, your own colours, backgrounds (solid, gradient, mesh, dots, grid, stripes, patterns, your own image) and presets.
 - **RANDOMIZE** gives you a new look and card mix in one click.
-- **14 intro animations**: SLAM, TYPEWRITER, GLITCH, COUNTDOWN, CARD DEAL and IRIS, plus simple ones (FADE IN, FADE FROM WHITE, ZOOM IN, ZOOM OUT, SLIDE UP, WIPE, SPIN). Preview one any time, and set its length and hand-over by dragging on a timeline (with optional snap to beats). It can play over the start of your beat, or before it as a silent lead-in.
+- **16 intro animations**: SLAM, TYPEWRITER, GLITCH, COUNTDOWN, CARD DEAL, IRIS, FLARE and HUD BOOT, plus simple ones (FADE IN, FADE FROM WHITE, ZOOM IN, ZOOM OUT, SLIDE UP, WIPE, SPIN). Preview one any time, and set its length and hand-over by dragging on a timeline (with optional snap to beats). It can play over the start of your beat, or before it as a silent lead-in.
 - **Works offline** once activated (signed license keys, verified locally).
 - Windows 10/11 (VST3), macOS 11+ Apple silicon & Intel (VST3 + AU), plus a standalone app.
 
-## The 23 cards
+## The 34 cards
 
 | Card | Shows |
 |---|---|
@@ -40,6 +40,19 @@ BEATREEL sits on your master track and records your beat bit-for-bit. It turns t
 | TEXT | Your own words (one per line), e.g. `@yourname` / `link in bio`. Edit it in STYLE. |
 | PULSE | Heart-monitor line that spikes on every kick. |
 | CHORD | The chord playing now (from your .mid or the audio), plus the last few chords. |
+| HIGHWAY | Rhythm-game road: your melody (from the .mid) and hits stream down lanes into the hit line. |
+| PARTICLES | 3D particle blob that breathes with the spectrum, HUD crosshair and readouts. |
+| LAYERS | Ridgeline of past spectra, stacked like a mountain range. |
+| TIMECODE | Big running timecode with a slider and total length. |
+| INFO | BPM / KEY / BAR / LUFS readout table. |
+| MIRROR | Bar waveform of the whole loop with a striped reflection and transport icons. |
+| TRACKER | Old-school music-tracker pattern built from your kicks, 808 notes, chords, lead and percussion. |
+| SPINE | Vertical mirrored waveform flowing into a playhead line. |
+| PENDANT | Glossy slab hanging on chains, with your waveform cut into it. |
+| PLANET | Ringed planet made of noise pixels; ring segments light up with the spectrum. |
+| LASER | Glowing laser vectorscope of the stereo signal. |
+
+**Styling extras (STYLE tab):** card frame style (Box, Brackets, Angled, Minimal ticks, Sketch, No frame), film grain, scanlines, vignette, ASCII glow over the background and torn paper edges. Backgrounds now include Contour lines, Aurora, Light flares, Paper and Stars. Looks can bring their own card set (LOOKS → "Looks also switch to the cards they were designed with").
 
 **Beat zoom:** the cards and background bump on the beat. In STYLE → BEAT ZOOM, choose what triggers it:
 - auto-detected kicks

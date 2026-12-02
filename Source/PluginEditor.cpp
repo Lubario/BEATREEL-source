@@ -123,6 +123,7 @@ namespace
             {
                 if (! e.mouseWasClicked()) return;
                 page.st().copyLookFrom (look);
+                if (page.useCards.getToggleState()) page.st().useLookCards (look);
                 page.ed.styleChanged();
             }
             LooksPage& page; int index; Style look;
@@ -131,17 +132,22 @@ namespace
         explicit LooksPage (BeatReelEditor& e) : Page (e)
         {
             for (int i = 0; i < kNumLooks; ++i) addAndMakeVisible (tiles.add (new Tile (*this, i)));
+            addAndMakeVisible (useCards);
+            useCards.setToggleState (ed.proc.settings().getBoolValue ("lookCards", true), dontSendNotification);
+            useCards.onClick = [this] { ed.proc.settings().setValue ("lookCards", useCards.getToggleState()); };
         }
         void refresh() override { for (auto* t : tiles) t->repaint(); }
-        int contentHeight() const override { return 30 + (kNumLooks / 2) * 104; }
+        int contentHeight() const override { return 64 + ((kNumLooks + 1) / 2) * 104; }
         void paint (Graphics& g) override { heading (g, { 4, 0, getWidth(), 24 }, String (kNumLooks) + " LOOKS - CLICK TO APPLY, THEN MAKE IT YOURS"); }
         void resized() override
         {
             const int w = (getWidth() - 8) / 2;
             for (int i = 0; i < tiles.size(); ++i)
-                tiles[i]->setBounds (4 + (i % 2) * w, 30 + (i / 2) * 104, w, 100);
+                tiles[i]->setBounds (4 + (i % 2) * w, 64 + (i / 2) * 104, w, 100);
+            useCards.setBounds (4, 28, getWidth() - 8, 28);
         }
         OwnedArray<Tile> tiles;
+        ToggleButton useCards { "Looks also switch to the cards they were designed with" };
     };
 
     //--------------------------------------------------------------------------
@@ -434,6 +440,15 @@ namespace
             };
             addSlider (imageDim, 0, 0.9, &Style::bgImageDim);
             glow.onClick = [this] { st().glow = glow.getToggleState(); ed.styleChanged(); };
+            for (int i = 0; i < kNumFrames; ++i) frameBox.addItem (frameName (i), i + 1);
+            frameBox.onChange = [this] { st().frame = frameBox.getSelectedItemIndex(); ed.styleChanged(); };
+            addAndMakeVisible (frameBox);
+            addSlider (grainS, 0, 1, &Style::grain);
+            addSlider (scanS, 0, 1, &Style::scanlines);
+            addSlider (vigS, 0, 1, &Style::vignette);
+            addSlider (asciiS, 0, 1, &Style::ascii);
+            addAndMakeVisible (torn);
+            torn.onClick = [this] { st().tornEdges = torn.getToggleState(); ed.styleChanged(); };
             for (Component* c : { (Component*) &background, (Component*) &pattern, (Component*) &imageBtn, (Component*) &titleFont,
                                   (Component*) &bodyFont, (Component*) &glow })
                 addAndMakeVisible (c);
@@ -485,6 +500,12 @@ namespace
             zoomGrid.repaint();
             imageDim.setValue (st().bgImageDim, dontSendNotification);
             glow.setToggleState (st().glow, dontSendNotification);
+            frameBox.setSelectedItemIndex (st().frame, dontSendNotification);
+            grainS.setValue (st().grain, dontSendNotification);
+            scanS.setValue (st().scanlines, dontSendNotification);
+            vigS.setValue (st().vignette, dontSendNotification);
+            asciiS.setValue (st().ascii, dontSendNotification);
+            torn.setToggleState (st().tornEdges, dontSendNotification);
         }
 
         int contentHeight() const override { return totalH; }
@@ -515,6 +536,12 @@ namespace
             row (pattern, "PATTERN");
             row (imageBtn, "BACKGROUND IMAGE");
             row (imageDim, "IMAGE DARKEN", 22);
+            row (frameBox, "CARD FRAME");
+            row (grainS, "FILM GRAIN", 22);
+            row (scanS, "SCANLINES", 22);
+            row (vigS, "VIGNETTE", 22);
+            row (asciiS, "ASCII GLOW (over the background)", 22);
+            torn.setBounds (4, y - 16, w, 26); y += 30;
             row (titleFont, "TITLE FONT");
             row (bodyFont, "TEXT FONT");
             row (radius, "CORNER RADIUS", 22);
@@ -541,7 +568,9 @@ namespace
         ComboBox zoomMode;
         ZoomGrid zoomGrid { *this };
         TextButton fromKicks { "START FROM THE DETECTED KICKS" };
-        ToggleButton glow { "GLOW" };
+        ToggleButton glow { "GLOW" }, torn { "Torn paper edges" };
+        ComboBox frameBox;
+        Slider grainS, scanS, vigS, asciiS;
         std::unique_ptr<FileChooser> chooser;
         std::vector<std::pair<int, String>> labels;
         int totalH = 900;

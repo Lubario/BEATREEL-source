@@ -217,7 +217,357 @@ struct Frame
                 }
                 break;
             }
+            case bgContours:
+            {
+                // topographic lines flowing in from two corners
+                g.setColour (st.bg1);
+                g.fillRect (full);
+                const float big2 = (float) jmax (W, H);
+                const Point<float> origins[] = { { -0.15f * W, 1.1f * H }, { 1.15f * W, -0.1f * H } };
+                for (int o = 0; o < 2; ++o)
+                    for (int i = 0; i < 26; ++i)
+                    {
+                        Path p2;
+                        const float base = big2 * (0.18f + 0.028f * i) * (1.0f + 0.01f * p);
+                        for (int k = 0; k <= 90; ++k)
+                        {
+                            const float a = MathConstants<float>::twoPi * k / 90.0f;
+                            const float wob = 1.0f + 0.06f * std::sin (a * 3.0f + i * 0.35f + (float) t * 0.15f)
+                                                   + 0.03f * std::sin (a * 7.0f - i * 0.2f + o);
+                            const Point<float> pt (origins[o].x + std::cos (a) * base * wob, origins[o].y + std::sin (a) * base * wob * 0.8f);
+                            if (k == 0) p2.startNewSubPath (pt); else p2.lineTo (pt);
+                        }
+                        p2.closeSubPath();
+                        g.setColour (st.dim.withAlpha (0.22f + (i % 5 == 0 ? 0.15f : 0.0f)));
+                        g.strokePath (p2, PathStrokeType (jmax (0.8f, 1.2f * s)));
+                    }
+                break;
+            }
+            case bgAurora:
+            {
+                g.setGradientFill (ColourGradient (st.bg1, 0, 0, st.bg2, 0, (float) H, false));
+                g.fillRect (full);
+                // curtains of light
+                const Colour cols[] = { st.accent, st.accent2, st.accent.interpolatedWith (st.accent2, 0.5f), st.accent };
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float cx = (0.2f + 0.22f * i + 0.08f * std::sin ((float) t * (0.11f + i * 0.03f) + i)) * W;
+                    const float cy = H * (0.18f + 0.06f * i);
+                    const float rx = W * (0.22f + 0.05f * i), ry = H * 0.28f * (1.0f + 0.15f * p);
+                    ColourGradient gr (cols[i].withAlpha (i == 1 ? 0.45f : 0.38f), cx, cy, cols[i].withAlpha (0.0f), cx + rx, cy, true);
+                    g.setGradientFill (gr);
+                    g.fillEllipse (cx - rx, cy - ry, rx * 2, ry * 2);
+                }
+                // glowing ribbon lines driven by the low end
+                for (int line = 0; line < 3; ++line)
+                {
+                    Path rib;
+                    const float baseY = H * (0.07f + 0.045f * line);
+                    for (int k = 0; k <= 60; ++k)
+                    {
+                        const float x = W * k / 60.0f;
+                        const double tt = jmax (0.0, t - (60 - k) * 0.02 - line * 0.3);
+                        const float e = jmin (1.0f, d.frameValue (line == 1 ? d.mid : d.low, tt) * 4.0f);
+                        const float y = baseY - (std::sin (k * 0.12f + line * 1.7f + (float) t * 0.4f) * 0.015f + e * 0.03f) * H;
+                        if (k == 0) rib.startNewSubPath (x, y); else rib.lineTo (x, y);
+                    }
+                    for (int pass = 0; pass < 3; ++pass)
+                    {
+                        g.setColour ((pass == 2 ? Colours::white : st.accent).withAlpha (pass == 0 ? 0.12f : pass == 1 ? 0.35f : 0.8f));
+                        g.strokePath (rib, PathStrokeType ((pass == 0 ? 14.0f : pass == 1 ? 5.0f : 1.6f) * s, PathStrokeType::curved, PathStrokeType::rounded));
+                    }
+                }
+                // tree line + water
+                const float horizon = H * 0.86f;
+                Path trees;
+                trees.startNewSubPath (0, horizon);
+                Random rr (7);
+                for (float x = 0; x < W; x += 9 * s)
+                {
+                    const float th = (rr.nextFloat() < 0.35f ? 18.0f + rr.nextFloat() * 36.0f : 2.0f + rr.nextFloat() * 6.0f) * s;
+                    trees.lineTo (x + 4.5f * s, horizon - th);
+                    trees.lineTo (x + 9 * s, horizon);
+                }
+                trees.lineTo ((float) W, horizon);
+                trees.lineTo ((float) W, horizon + 2 * s);
+                trees.lineTo (0, horizon + 2 * s);
+                trees.closeSubPath();
+                g.setColour (st.bg1.darker (0.6f));
+                g.fillPath (trees);
+                g.setGradientFill (ColourGradient (st.bg2.withAlpha (0.9f), 0, horizon, st.bg1.darker (0.5f), 0, (float) H, false));
+                g.fillRect (0.0f, horizon + 2 * s, (float) W, H - horizon);
+                for (int i = 0; i < 14; ++i)
+                {
+                    const float y = horizon + (6 + i * 9) * s;
+                    const float w2 = W * (0.15f + 0.5f * std::abs (std::sin (i * 1.3f + (float) t * 0.5f)));
+                    g.setColour (st.accent.withAlpha (0.12f * (1.0f - i / 14.0f)));
+                    g.fillRect ((W - w2) * 0.5f + std::sin (i + (float) t) * 30 * s, y, w2, 2 * s);
+                }
+                break;
+            }
+            case bgFlare:
+            {
+                g.setColour (st.bg1);
+                g.fillRect (full);
+                // light orbs sliding along a diagonal with long tapered streaks
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float ph = std::fmod ((float) t * 0.07f + i * 0.27f, 1.0f);
+                    const Point<float> pos (W * (0.95f - ph * 0.55f), H * (0.05f + ph * 0.55f));
+                    const Point<float> dir (0.55f, -0.75f);
+                    const float rad = (18.0f + 14.0f * (i % 2) + 20.0f * p) * s;
+                    const Colour c = i == 0 ? Colours::white : (i == 1 ? st.accent : (i == 2 ? st.accent2 : Colour (0xffffb36b)));
+                    Path streak;
+                    const Point<float> tail = pos + dir * (H * 0.45f);
+                    const Point<float> nrm (-dir.y, dir.x);
+                    streak.startNewSubPath (pos + nrm * rad);
+                    streak.lineTo (tail + nrm * rad * 3.0f);
+                    streak.lineTo (tail - nrm * rad * 3.0f);
+                    streak.lineTo (pos - nrm * rad);
+                    streak.closeSubPath();
+                    g.setGradientFill (ColourGradient (c.withAlpha (0.35f), pos.x, pos.y, c.withAlpha (0.0f), tail.x, tail.y, false));
+                    g.fillPath (streak);
+                    for (int k = 3; k >= 1; --k)
+                    {
+                        const float rr2 = rad * (1.0f + k * 0.9f);
+                        g.setGradientFill (ColourGradient (c.withAlpha (0.5f / k), pos.x, pos.y, c.withAlpha (0.0f), pos.x + rr2, pos.y, true));
+                        g.fillEllipse (pos.x - rr2, pos.y - rr2, rr2 * 2, rr2 * 2);
+                    }
+                    g.setColour (Colours::white.withAlpha (0.9f));
+                    g.fillEllipse (pos.x - rad * 0.45f, pos.y - rad * 0.45f, rad * 0.9f, rad * 0.9f);
+                }
+                // anamorphic streak near the bottom
+                const float ay = H * 0.78f;
+                g.setGradientFill (ColourGradient (st.accent.withAlpha (0.0f), 0, ay, st.accent.withAlpha (0.25f + 0.3f * p), W * 0.5f, ay, false));
+                g.fillRect (0.0f, ay - 1.5f * s, W * 0.5f, 3 * s);
+                g.setGradientFill (ColourGradient (st.accent.withAlpha (0.25f + 0.3f * p), W * 0.5f, ay, st.accent.withAlpha (0.0f), (float) W, ay, false));
+                g.fillRect (W * 0.5f, ay - 1.5f * s, W * 0.5f, 3 * s);
+                break;
+            }
+            case bgPaper:
+            {
+                g.setGradientFill (ColourGradient (st.bg1, 0, 0, st.bg2, (float) W, (float) H, false));
+                g.fillRect (full);
+                // mottled print: soft light/dark patches
+                Random rr (11);
+                for (int i = 0; i < 40; ++i)
+                {
+                    const float cx = rr.nextFloat() * W, cy = rr.nextFloat() * H, rad = (60 + rr.nextFloat() * 220) * s;
+                    const Colour c = rr.nextBool() ? Colours::white.withAlpha (0.05f) : Colours::black.withAlpha (0.07f);
+                    g.setGradientFill (ColourGradient (c, cx, cy, c.withAlpha (0.0f), cx + rad, cy, true));
+                    g.fillEllipse (cx - rad, cy - rad, rad * 2, rad * 2);
+                }
+                for (int i = 0; i < 140; ++i)   // specks
+                {
+                    g.setColour (Colours::white.withAlpha (0.15f + rr.nextFloat() * 0.35f));
+                    const float sz = (1.0f + rr.nextFloat() * 2.2f) * s;
+                    g.fillEllipse (rr.nextFloat() * W, rr.nextFloat() * H, sz, sz);
+                }
+                break;
+            }
+            case bgStars:
+            {
+                g.setGradientFill (ColourGradient (st.bg2, W * 0.5f, H * 0.35f, st.bg1, W * 0.5f + H * 0.8f, H * 0.35f, true));
+                g.fillRect (full);
+                Random rr (5);
+                for (int i = 0; i < 260; ++i)
+                {
+                    const float x = rr.nextFloat() * W, y = rr.nextFloat() * H;
+                    const float tw = 0.5f + 0.5f * std::sin ((float) t * (0.6f + rr.nextFloat() * 1.5f) + i);
+                    const float sz = (0.8f + rr.nextFloat() * (i % 17 == 0 ? 3.0f : 1.4f)) * s;
+                    g.setColour (st.text.withAlpha ((0.15f + 0.55f * rr.nextFloat()) * (0.5f + 0.5f * tw)));
+                    g.fillEllipse (x, y, sz, sz);
+                }
+                break;
+            }
             default: break;
+        }
+        asciiLayer();
+    }
+
+    //==========================================================================
+    /** ASCII "screen" layer drawn over the background, brighter where the background is lively. */
+    void asciiLayer()
+    {
+        if (st.ascii <= 0.01f) return;
+        const float cell = 15 * s;
+        const int cols = (int) (W / (cell * 0.62f)) + 1, rows = (int) (H / cell) + 1;
+        static const char ramp[] = " .:-=+1iIHM#";
+        const float p = kick * react;
+        Font f = FontBank::get().font (6, {}, cell * 0.95f);
+        g.setFont (f);
+        for (int r0 = 0; r0 < rows; ++r0)
+        {
+            String line;
+            line.preallocateBytes ((size_t) cols + 1);
+            const float y = (float) r0 / rows;
+            for (int c = 0; c < cols; ++c)
+            {
+                const float x = (float) c / cols;
+                // soft moving field + vertical curtains
+                float v = 0.5f + 0.25f * std::sin (x * 9.0f + (float) t * 0.6f) * std::cos (y * 5.0f - (float) t * 0.3f)
+                        + 0.25f * std::sin (x * 23.0f + y * 3.0f + (float) t * 1.1f);
+                v *= (1.0f - y * 0.8f) * (0.8f + 0.4f * p);
+                const int idx = jlimit (0, (int) sizeof (ramp) - 2, (int) (v * (sizeof (ramp) - 2)));
+                line += ramp[idx];
+            }
+            g.setColour (st.accent.withAlpha (st.ascii * (0.18f + 0.22f * (1.0f - y))));
+            g.drawSingleLineText (line, 0, (int) ((r0 + 1) * cell));
+        }
+    }
+
+    /** Card frame outline in the chosen style. Returns nothing; fill is handled by the caller. */
+    void framePath (Rectangle<float> r, float rad, float bw, float p)
+    {
+        const Colour line = st.glow ? st.cardBorder.interpolatedWith (st.accent, 0.5f * p) : st.cardBorder;
+        switch (st.frame)
+        {
+            case frameBrackets:
+            {
+                const float L = jmin (r.getWidth(), r.getHeight()) * 0.16f;
+                g.setColour (line.withAlpha (0.25f));
+                g.drawRect (r, jmax (1.0f, s));
+                g.setColour (line);
+                const float th = jmax (1.5f, bw * 1.3f);
+                Path b;
+                auto corner = [&] (Point<float> c, float dx, float dy)
+                {
+                    b.startNewSubPath (c.x + dx * L, c.y);
+                    b.lineTo (c);
+                    b.lineTo (c.x, c.y + dy * L);
+                };
+                corner (r.getTopLeft(), 1, 1); corner (r.getTopRight(), -1, 1);
+                corner (r.getBottomLeft(), 1, -1); corner (r.getBottomRight(), -1, -1);
+                g.strokePath (b, PathStrokeType (th, PathStrokeType::mitered, PathStrokeType::square));
+                // little /// marks
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float x = r.getRight() - L * 1.5f - i * 9 * s;
+                    g.drawLine (x, r.getY() - 6 * s, x + 6 * s, r.getY() - 12 * s, 2 * s);
+                }
+                break;
+            }
+            case frameAngled:
+            {
+                const float c = jmin (r.getWidth(), r.getHeight()) * 0.08f + 6 * s;
+                Path pth;
+                pth.startNewSubPath (r.getX() + c, r.getY());
+                pth.lineTo (r.getRight(), r.getY());
+                pth.lineTo (r.getRight(), r.getBottom() - c);
+                pth.lineTo (r.getRight() - c, r.getBottom());
+                pth.lineTo (r.getX(), r.getBottom());
+                pth.lineTo (r.getX(), r.getY() + c);
+                pth.closeSubPath();
+                g.setColour (line);
+                g.strokePath (pth, PathStrokeType (bw));
+                g.setColour (st.accent);
+                g.fillRect (r.getX() + c + 10 * s, r.getY() - 3 * s, jmin (90 * s, r.getWidth() * 0.25f), 6 * s);
+                break;
+            }
+            case frameMinimal:
+            {
+                g.setColour (line.withAlpha (0.55f));
+                g.drawRect (r, jmax (1.0f, s));
+                const float tsz = 14 * s;
+                g.setColour (line);
+                Path tri;
+                tri.addTriangle (r.getTopLeft(), r.getTopLeft().translated (tsz, 0), r.getTopLeft().translated (0, tsz));
+                tri.addTriangle (r.getBottomRight(), r.getBottomRight().translated (-tsz, 0), r.getBottomRight().translated (0, -tsz));
+                g.fillPath (tri);
+                break;
+            }
+            case frameSketch:
+            {
+                // hand-drawn: two wobbly passes, stable per card
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    Random rr ((int64) cardIndex * 131 + pass * 17);
+                    Path pth;
+                    auto jitter = [&] { return (rr.nextFloat() - 0.5f) * 5.0f * s; };
+                    const Point<float> pts[] = { r.getTopLeft(), r.getTopRight(), r.getBottomRight(), r.getBottomLeft(), r.getTopLeft() };
+                    pth.startNewSubPath (pts[0].translated (jitter(), jitter()));
+                    for (int i = 1; i < 5; ++i)
+                    {
+                        const auto a = pts[i - 1], b = pts[i];
+                        for (int k = 1; k <= 6; ++k)
+                        {
+                            const auto q = a + (b - a) * (k / 6.0f);
+                            pth.lineTo (q.translated (jitter(), jitter()));
+                        }
+                    }
+                    g.setColour (line.withAlpha (pass == 0 ? 0.9f : 0.45f));
+                    g.strokePath (pth, PathStrokeType (bw * (pass == 0 ? 1.0f : 0.7f), PathStrokeType::curved, PathStrokeType::rounded));
+                }
+                break;
+            }
+            case frameNone:
+                break;
+            default:
+                g.setColour (line);
+                g.drawRoundedRectangle (r.reduced (bw * 0.5f), rad, bw);
+                break;
+        }
+    }
+
+    /** Effects drawn over everything: grain, scanlines, vignette, torn paper edges. */
+    static void overlays (Graphics& g, int W, int H, const Style& st, double t)
+    {
+        const float s = (float) jmin (W, H) / 1080.0f;
+        const auto full = Rectangle<float> (0, 0, (float) W, (float) H);
+        if (st.vignette > 0.01f)
+        {
+            const auto c = full.getCentre();
+            ColourGradient vg (Colours::transparentBlack, c.x, c.y, Colours::black.withAlpha (0.85f * st.vignette), c.x + c.getDistanceFrom ({}), c.y, true);
+            vg.addColour (0.55, Colours::transparentBlack);
+            g.setGradientFill (vg);
+            g.fillRect (full);
+        }
+        if (st.scanlines > 0.01f)
+        {
+            g.setColour (Colours::black.withAlpha (0.6f * st.scanlines));
+            for (float y = 0; y < H; y += 4 * s) g.fillRect (0.0f, y, (float) W, jmax (1.0f, 1.5f * s));
+        }
+        if (st.grain > 0.01f)
+        {
+            Random rr ((int64) std::floor (t * 24.0) * 977 + 3);   // grain changes 24x a second, like film
+            const int n = (int) (W * H / (180.0f * s * s) * st.grain);
+            const float sz = jmax (1.0f, 1.6f * s);
+            for (int i = 0; i < n; ++i)
+            {
+                const bool light = rr.nextBool();
+                g.setColour ((light ? Colours::white : Colours::black).withAlpha (0.08f + 0.22f * rr.nextFloat()));
+                g.fillRect (rr.nextFloat() * W, rr.nextFloat() * H, sz, sz);
+            }
+        }
+        if (st.tornEdges)
+        {
+            // light paper showing around a ragged print edge
+            const Colour paper (0xffe9e4d4);
+            Random rr (99);
+            Path edge;
+            edge.addRectangle (full);
+            Path inner;
+            const float m = 26 * s;
+            auto rag = [&] { return m + (rr.nextFloat() * 0.8f + (rr.nextFloat() < 0.12f ? 1.2f : 0.0f)) * 18 * s; };
+            inner.startNewSubPath (rag(), rag());
+            for (float x = 0; x < W; x += 14 * s)  inner.lineTo (x, rag());
+            for (float y = 0; y < H; y += 14 * s)  inner.lineTo (W - rag(), y);
+            for (float x = (float) W; x > 0; x -= 14 * s) inner.lineTo (x, H - rag());
+            for (float y = (float) H; y > 0; y -= 14 * s) inner.lineTo (rag(), y);
+            inner.closeSubPath();
+            edge.addPath (inner);
+            edge.setUsingNonZeroWinding (false);
+            g.setColour (paper);
+            g.fillPath (edge);
+            // ink bleeding into the paper
+            for (int i = 0; i < 90; ++i)
+            {
+                const bool vert = rr.nextBool();
+                const float len = (10 + rr.nextFloat() * 50) * s;
+                g.setColour (st.bg1.withAlpha (0.55f));
+                if (vert) g.fillRect (rr.nextBool() ? rr.nextFloat() * m : W - rr.nextFloat() * m - len * 0.2f, rr.nextFloat() * H, 3 * s, len * 0.25f);
+                else      g.fillRect (rr.nextBool() ? m * 0.3f : W - m * 1.6f, rr.nextFloat() * H, len, 2.5f * s);
+            }
         }
     }
 
@@ -229,22 +579,25 @@ struct Frame
         r = r.withSizeKeepingCentre (r.getWidth() * (1.0f + 0.02f * p), r.getHeight() * (1.0f + 0.02f * p));
         const float rad = st.radius * s, bw = jmax (1.0f, st.border * s);
 
-        if (st.shadow > 0.0f)
+        const bool boxy = st.frame == frameBox;
+        if (st.shadow > 0.0f && boxy)
         {
             g.setColour (st.cardBorder);
             g.fillRoundedRectangle (r.translated (st.shadow * s, st.shadow * s), rad);
         }
-        if (st.glow)
+        if (st.glow && st.frame != frameNone)
             for (int i = 3; i >= 1; --i)
             {
                 g.setColour (st.accent.withAlpha ((0.05f + 0.10f * p) / (float) i));
-                g.drawRoundedRectangle (r.expanded (i * 3.0f * s), rad + i * 3.0f * s, 3.0f * s);
+                g.drawRoundedRectangle (r.expanded (i * 3.0f * s), boxy ? rad + i * 3.0f * s : 0.0f, 3.0f * s);
             }
 
-        g.setColour (st.cardFill.withMultipliedAlpha (st.cardAlpha));
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (st.glow ? st.cardBorder.interpolatedWith (st.accent, 0.5f * p) : st.cardBorder);
-        g.drawRoundedRectangle (r.reduced (bw * 0.5f), rad, bw);
+        if (st.cardAlpha > 0.001f)
+        {
+            g.setColour (st.cardFill.withMultipliedAlpha (st.cardAlpha));
+            if (boxy) g.fillRoundedRectangle (r, rad); else g.fillRect (r);
+        }
+        framePath (r, rad, bw, p);
 
         auto inner = r.reduced (18 * s, 14 * s);
         auto head = inner.removeFromTop (28 * s);
@@ -1260,6 +1613,612 @@ struct Frame
         g.drawText (hist.joinIntoString ("  >  ") + (hist.isEmpty() ? "" : "  >"), r, Justification::centred, false);
     }
 
+    //==========================================================================
+    // Cards inspired by the reference images
+    //==========================================================================
+    static float hash01 (int a, int b) noexcept
+    {
+        uint32 h = (uint32) a * 374761393u + (uint32) b * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return (float) ((h ^ (h >> 16)) & 0xffffff) / (float) 0xffffff;
+    }
+
+    /** Rhythm-game highway: hits stream down lanes towards the hit line. */
+    void cardHighwayBody (Rectangle<float> r)
+    {
+        const double ahead = 1.6, behind = 0.35;
+        const float vanY = r.getY() + r.getHeight() * 0.05f, hitY = r.getY() + r.getHeight() * 0.78f;
+        const float vanX = r.getCentreX();
+        const int lanes = 4;
+        auto laneBottomX = [&] (float lane) { return r.getX() + r.getWidth() * (0.16f + 0.68f * lane / (lanes - 1)); };
+        // depth: z = 0 at the hit line, 1 at the horizon (perspective squash)
+        auto yAt = [&] (double dt)
+        {
+            if (dt <= 0) return hitY + (float) (-dt / behind) * (r.getBottom() - hitY);
+            const float z = (float) (dt / ahead);
+            const float persp = z / (z + 0.35f) * 1.35f;
+            return hitY - (hitY - vanY) * jmin (1.0f, persp);
+        };
+        auto xAt = [&] (float lane, float y)
+        {
+            const float f = jlimit (-0.5f, 1.0f, (hitY - y) / (hitY - vanY));
+            return laneBottomX (lane) + (vanX - laneBottomX (lane)) * f;
+        };
+        // faint horizon lines
+        for (int i = 1; i <= 3; ++i)
+        {
+            const float y = yAt (ahead * i / 4.0);
+            const float half = (xAt (lanes - 1, y) - xAt (0, y)) * 0.6f + 20 * s;
+            g.setColour (st.dim.withAlpha (0.18f));
+            g.fillRect (vanX - half, y, half * 2, jmax (1.0f, s));
+        }
+        // lane guides
+        for (int lane = 0; lane < lanes; ++lane)
+        {
+            g.setColour (st.dim.withAlpha (0.12f));
+            g.drawLine (xAt ((float) lane, vanY), vanY, xAt ((float) lane, r.getBottom()), r.getBottom(), jmax (1.0f, s));
+        }
+        auto streak = [&] (float lane, double start, double end)
+        {
+            const double a = jmax (start, t - behind), b = jmin (end, t + ahead);
+            if (b <= a) return;
+            const float y0 = yAt (a - t), y1 = yAt (b - t);
+            const float depth = jlimit (0.0f, 1.0f, (hitY - y0) / (hitY - vanY));
+            const float w = (20.0f - 14.0f * depth) * s;
+            const bool past = start <= t;
+            g.setColour (st.accent.withAlpha (past ? 1.0f : 0.22f + 0.28f * (1.0f - depth)));
+            g.drawLine (xAt (lane, y0), y0, xAt (lane, y1), y1, w);
+        };
+        if (rc.midi != nullptr && ! rc.midi->notes.empty())
+        {
+            // the melody as held notes: lane = pitch class group, streak length = note length
+            const double spb = d.secondsPerBeat(), len = rc.midi->lengthQuarters;
+            const double q0 = (st.midiAlign == midiFromSongPosition ? d.info.startPpq : 0.0);
+            for (int loop = -1; loop <= 1; ++loop)
+            {
+                const double base = std::floor (((q0 + t / spb) / len)) * len + loop * len - q0;   // quarter where this loop pass starts (capture time)
+                for (auto& nt : rc.midi->notes)
+                {
+                    const double ns = (base + nt.start) * spb, ne = (base + nt.end) * spb;
+                    if (ne < t - behind || ns > t + ahead) continue;
+                    streak ((float) (1 + (nt.note % 3)), ns, ne);
+                }
+            }
+        }
+        else
+        {
+            auto from = std::lower_bound (d.hits.begin(), d.hits.end(), t - behind);
+            int idx = (int) (from - d.hits.begin());
+            for (auto it = from; it != d.hits.end() && *it < t + ahead; ++it, ++idx)
+                streak ((float) (1 + idx % 3), *it, *it + jmin (0.3, d.secondsPerBeat() * 0.5));
+        }
+        {
+            auto from = std::lower_bound (d.kicks.begin(), d.kicks.end(), t - behind);
+            for (auto it = from; it != d.kicks.end() && *it < t + ahead; ++it)
+                streak (0.0f, *it, *it + 0.08);
+        }
+        // hit line + glows
+        g.setColour (st.text.withAlpha (0.7f));
+        g.fillRect (r.getX(), hitY - 1.5f * s, r.getWidth(), 3 * s);
+        for (int lane = 0; lane < lanes; ++lane)
+        {
+            const float glow = lane == 0 ? kick : hit * 0.6f;
+            if (glow < 0.05f) continue;
+            const float cx = laneBottomX ((float) lane);
+            g.setColour (st.accent.withAlpha (0.25f * glow));
+            g.fillEllipse (cx - 40 * s, hitY - 14 * s, 80 * s, 28 * s);
+        }
+    }
+
+    /** 3D particle blob that breathes with the audio, HUD readouts on the side. */
+    void cardParticlesBody (Rectangle<float> r)
+    {
+        auto readout = r.removeFromRight (jmin (220 * s, r.getWidth() * 0.32f));
+        const auto c = r.getCentre();
+        const float R = jmin (r.getWidth(), r.getHeight()) * 0.36f;
+        const auto& sp = d.spectrum[(size_t) d.frameIndex (t)];
+        const float bass = jmin (1.0f, d.frameValue (d.low, t) * 5.0f);
+        // glow behind
+        g.setGradientFill (ColourGradient (st.accent.withAlpha (0.35f + 0.25f * kick), c.x, c.y + R * 0.4f,
+                                           st.accent.withAlpha (0.0f), c.x + R * 1.4f, c.y + R * 0.4f, true));
+        g.fillEllipse (c.x - R * 1.4f, c.y - R, R * 2.8f, R * 2.8f);
+        // ring
+        Path ring;
+        ring.addCentredArc (c.x, c.y, R * 1.25f, R * 1.25f, 0, -2.4f, 1.0f, true);
+        g.setColour (st.accent);
+        g.strokePath (ring, PathStrokeType (2.5f * s));
+
+        const int N = 1100;
+        const float yaw = (float) t * 0.35f, tilt = 0.45f + 0.1f * std::sin ((float) t * 0.2f);
+        const float golden = MathConstants<float>::pi * (3.0f - std::sqrt (5.0f));
+        const float dot = jmax (1.0f, 2.2f * s);
+        for (int i = 0; i < N; ++i)
+        {
+            const float yy = 1.0f - 2.0f * (i + 0.5f) / N;
+            const float rad = std::sqrt (1.0f - yy * yy);
+            const float th = golden * i;
+            float x = std::cos (th) * rad, z = std::sin (th) * rad, y = yy;
+            const int band = jlimit (0, AnalysisData::kBands - 1, (int) ((yy * 0.5f + 0.5f) * (AnalysisData::kBands - 1)));
+            const float bump = 1.0f + 0.35f * sp[(size_t) band] * std::sin (th * 3.0f + (float) t * 1.3f) + 0.25f * bass * std::cos (yy * 4.0f + (float) t);
+            x *= bump; y *= bump * 0.8f; z *= bump;
+            // rotate
+            const float xr = x * std::cos (yaw) - z * std::sin (yaw), zr = x * std::sin (yaw) + z * std::cos (yaw);
+            const float yr = y * std::cos (tilt) - zr * std::sin (tilt), zz = y * std::sin (tilt) + zr * std::cos (tilt);
+            const float depth = (zz + 1.4f) / 2.8f;   // 0 back .. 1 front
+            const float px = c.x + xr * R, py = c.y + yr * R;
+            g.setColour ((depth > 0.5f ? st.text : st.accent).withAlpha (0.15f + 0.75f * depth));
+            g.fillRect (px, py, dot, dot);
+        }
+        // crosshair
+        const float b = 26 * s;
+        g.setColour (st.text);
+        Path ch;
+        for (auto [dx, dy] : { std::pair<float, float> { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } })
+        {
+            ch.startNewSubPath (c.x + dx * b, c.y + dy * b * 0.4f);
+            ch.lineTo (c.x + dx * b, c.y + dy * b);
+            ch.lineTo (c.x + dx * b * 0.4f, c.y + dy * b);
+        }
+        ch.startNewSubPath (c.x - 6 * s, c.y); ch.lineTo (c.x + 6 * s, c.y);
+        ch.startNewSubPath (c.x, c.y - 6 * s); ch.lineTo (c.x, c.y + 6 * s);
+        g.strokePath (ch, PathStrokeType (2 * s));
+        // readouts
+        const float density = jmin (9.99f, d.frameValue (d.rmsL, t) * 30.0f);
+        const float spread = jmin (9.99f, d.frameValue (d.high, t) * 40.0f);
+        const float flow = jmin (9.99f, d.frameValue (d.mid, t) * 30.0f);
+        const char* names[] = { "DENSITY", "SPREAD", "FLOW" };
+        const float vals[] = { density, spread, flow };
+        g.setFont (body (17));
+        auto rr = readout.withSizeKeepingCentre (readout.getWidth(), 100 * s);
+        for (int i = 0; i < 3; ++i)
+        {
+            auto row = rr.removeFromTop (30 * s);
+            g.setColour (st.text);
+            g.drawText (names[i], row, Justification::centredLeft, false);
+            g.drawText (String (vals[i], 2), row, Justification::centredRight, false);
+        }
+        g.setColour (st.accent);
+        g.drawRect (readout.withSizeKeepingCentre (readout.getWidth(), 120 * s).withTrimmedLeft (readout.getWidth() - 6 * s), 2 * s);
+    }
+
+    /** Ridgeline of past spectra (unknown-pleasures style). */
+    void cardLayersBody (Rectangle<float> r)
+    {
+        const int lines = 26;
+        const double step = 0.06;
+        const float lh = r.getHeight() / (lines + 6);
+        const int pts = 64;
+        g.setColour (st.dim);
+        g.setFont (body (14));
+        g.drawText (String (d.frameIndex (t) % 1000).paddedLeft ('0', 3) + " / " + String (d.numFrames % 1000), r.withHeight (18 * s), Justification::topRight, false);
+        for (int li = 0; li < lines; ++li)
+        {
+            const double tt = t - (lines - 1 - li) * step;
+            if (tt < 0) continue;
+            const auto& sp = d.spectrum[(size_t) d.frameIndex (tt)];
+            const float baseY = r.getY() + (li + 6) * lh;
+            const float inset = (lines - li) * 2.5f * s;
+            Path line;
+            for (int k = 0; k <= pts; ++k)
+            {
+                const float u = (float) k / pts;
+                const float shape = std::sin (u * MathConstants<float>::pi);
+                const float v = sp[(size_t) jmin (AnalysisData::kBands - 1, (int) (u * AnalysisData::kBands))] * shape * shape;
+                const float x = r.getX() + inset + (r.getWidth() - 2 * inset) * u;
+                const float y = baseY - v * lh * 5.0f;
+                if (k == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
+            }
+            Path fill (line);
+            fill.lineTo (r.getRight() - inset, baseY + lh);
+            fill.lineTo (r.getX() + inset, baseY + lh);
+            fill.closeSubPath();
+            g.setColour (st.cardFill.withAlpha (st.cardAlpha > 0.05f ? 1.0f : 0.0f).interpolatedWith (st.bg1, st.cardAlpha > 0.05f ? 0.0f : 1.0f));
+            g.fillPath (fill);
+            const float a = (float) li / (lines - 1);
+            g.setColour (st.accent.interpolatedWith (st.text, 1.0f - a).withAlpha (0.35f + 0.65f * a));
+            g.strokePath (line, PathStrokeType (jmax (1.0f, 1.6f * s)));
+        }
+    }
+
+    void cardTimecodeBody (Rectangle<float> r)
+    {
+        auto tc = [] (double sec)
+        {
+            const int m = (int) (sec / 60), ss = (int) sec % 60, cs = (int) (std::fmod (sec, 1.0) * 100);
+            return String (m).paddedLeft ('0', 2) + ":" + String (ss).paddedLeft ('0', 2) + "." + String (cs).paddedLeft ('0', 2);
+        };
+        auto left = r.removeFromLeft (r.getWidth() * 0.5f);
+        auto f = title (left.getHeight() * 0.75f / s);
+        const String now = tc (t);
+        const float tw = GlyphArrangement::getStringWidth (f, now);
+        if (tw > left.getWidth() * 0.95f) f = f.withHeight (f.getHeight() * left.getWidth() * 0.95f / tw);
+        g.setColour (st.text);
+        g.setFont (f);
+        g.drawText (now, left, Justification::centredLeft, false);
+        g.fillRect (left.getX(), left.getBottom() - 2 * s, left.getWidth() * 0.8f, 2 * s);
+        auto lab = r.removeFromRight (150 * s);
+        g.setFont (body (20));
+        g.setColour (st.dim);
+        g.drawText ("/ " + tc (d.duration), lab, Justification::centredRight, false);
+        auto line = r.reduced (16 * s, 0).withSizeKeepingCentre (r.getWidth() - 32 * s, 3 * s);
+        g.setColour (st.dim.withAlpha (0.4f));
+        g.fillRect (line);
+        const float x = line.getX() + line.getWidth() * (float) (t / jmax (1e-6, d.duration));
+        g.setColour (st.text);
+        g.fillRect (line.withRight (x));
+        g.fillEllipse (x - 7 * s, line.getCentreY() - 7 * s, 14 * s, 14 * s);
+    }
+
+    void cardInfoBody (Rectangle<float> r)
+    {
+        const double songBeat = songQuarter();
+        const int bar = songBar (t), beat = ((int) std::floor (songBeat)) % d.info.beatsPerBar + 1;
+        const std::pair<String, String> rows[] = {
+            { "BPM", String (d.info.bpm, 1) },
+            { "KEY", keyName (d.keyRoot, d.keyMinor).replace (" MAJ", " maj").replace (" MIN", " min") },
+            { "BAR", String (bar).paddedLeft ('0', 3) + " - " + String (beat) },
+            { "LUFS", String (d.frameValue (d.lufsS, t), 1) } };
+        const float rh = jmin (r.getHeight() / 4.0f, 42 * s);
+        auto rr = r.withSizeKeepingCentre (r.getWidth(), rh * 4);
+        g.setFont (FontBank::get().font (6, {}, jmin (22 * s, rh * 0.6f)));
+        for (auto& [k, v] : rows)
+        {
+            auto row = rr.removeFromTop (rh);
+            g.setColour (st.dim);
+            g.drawText (k, row.removeFromLeft (row.getWidth() * 0.38f), Justification::centredLeft, false);
+            g.setColour (st.text);
+            g.drawText (v, row, Justification::centredLeft, false);
+        }
+        g.setColour (st.text);
+        for (int i = 0; i < 3; ++i)
+            g.drawLine (r.getRight() - (40 - i * 9) * s, r.getBottom() - 4 * s, r.getRight() - (34 - i * 9) * s, r.getBottom() - 14 * s, 2.5f * s);
+    }
+
+    /** Bar waveform with a mirrored reflection (editorial poster). */
+    void cardMirrorBody (Rectangle<float> r)
+    {
+        auto top = r.removeFromTop (24 * s);
+        // transport icons + mini progress
+        g.setColour (st.text);
+        auto icons = top.removeFromRight (90 * s);
+        Path play; play.addTriangle (icons.getX(), icons.getY() + 4 * s, icons.getX(), icons.getBottom() - 4 * s, icons.getX() + 14 * s, icons.getCentreY());
+        g.fillPath (play);
+        g.fillRect (icons.getX() + 32 * s, icons.getY() + 4 * s, 4 * s, icons.getHeight() - 8 * s);
+        g.fillRect (icons.getX() + 40 * s, icons.getY() + 4 * s, 4 * s, icons.getHeight() - 8 * s);
+        g.drawRect (Rectangle<float> (icons.getX() + 62 * s, icons.getY() + 4 * s, top.getHeight() - 8 * s, top.getHeight() - 8 * s), 2 * s);
+        auto prog = top.reduced (0, 10 * s).withTrimmedRight (20 * s).withTrimmedLeft (top.getWidth() * 0.2f);
+        g.fillRect (prog.withWidth (prog.getWidth() * (float) (t / jmax (1e-6, d.duration))));
+        g.setColour (st.dim.withAlpha (0.4f));
+        g.fillRect (prog);
+        r.removeFromTop (10 * s);
+        // dotted grid
+        g.setColour (st.dim.withAlpha (0.3f));
+        for (float y = r.getY(); y < r.getBottom(); y += 24 * s)
+            for (float x = r.getX(); x < r.getRight(); x += 6 * s)
+                g.fillRect (x, y, jmax (1.0f, s), jmax (1.0f, s));
+        const float baseY = r.getY() + r.getHeight() * 0.68f;
+        const int bars = jmax (16, (int) (r.getWidth() / (11 * s)));
+        const float bw = r.getWidth() / bars;
+        float mx = 1e-4f;
+        for (auto v : d.ovRms) mx = jmax (mx, v);
+        for (int i = 0; i < bars; ++i)
+        {
+            const int b0 = i * AnalysisData::kOverview / bars, b1 = (i + 1) * AnalysisData::kOverview / bars;
+            float v = 0;
+            for (int b = b0; b < b1; ++b) v = jmax (v, d.ovRms[(size_t) b]);
+            v /= mx;
+            const float h = v * (baseY - r.getY()) * 0.95f;
+            const bool played = (i + 0.5f) / bars <= t / jmax (1e-6, d.duration);
+            const float x = r.getX() + i * bw + bw * 0.18f, w = bw * 0.64f;
+            g.setColour (played ? st.text : st.dim.withAlpha (0.45f));
+            g.fillRect (x, baseY - h, w, h);
+            // reflection: striped, fading
+            for (float yy = 3 * s; yy < h * 0.45f; yy += 4 * s)
+            {
+                g.setColour ((played ? st.text : st.dim).withAlpha (0.35f * (1.0f - yy / (h * 0.45f + 1e-3f))));
+                g.fillRect (x, baseY + yy, w, 2 * s);
+            }
+        }
+    }
+
+    /** Old-school tracker pattern built from your beat: kicks, bass notes, chords, lead and percussion. */
+    void cardTrackerBody (Rectangle<float> r)
+    {
+        const char* chans[] = { "KICK", "808", "CHORD A", "CHORD B", "LEAD", "PERC" };
+        const int nc = 6;
+        auto mono = FontBank::get().font (6, {}, 10);
+        const float rowH = jmax (12.0f, 22 * s);
+        auto header = r.removeFromTop (rowH * 1.3f);
+        const float numW = 44 * s;
+        const float cw = (r.getWidth() - numW) / nc;
+        auto fnt = mono.withHeight (jmin (rowH * 0.78f, cw / 7.0f));
+        g.setFont (fnt.withHeight (fnt.getHeight() * 0.85f));
+        g.setColour (st.accent2);
+        for (int c = 0; c < nc; ++c)
+            g.drawText (chans[c], Rectangle<float> (r.getX() + numW + c * cw, header.getY(), cw, header.getHeight()), Justification::centredLeft, false);
+
+        const double s16 = d.secondsPerBeat() / 4.0;
+        const double stepNow = (d.info.startPpq * 4.0) + t / s16;          // song position in 16ths
+        const int64 cur = (int64) std::floor (stepNow);
+        const int visible = (int) (r.getHeight() / rowH);
+        const int curRow = visible / 2;
+        // highlight bar for the playing row
+        g.setColour (st.text.withAlpha (0.12f));
+        g.fillRect (r.getX(), r.getY() + curRow * rowH, r.getWidth(), rowH);
+        g.setColour (st.dim.withAlpha (0.25f));
+        for (int c = 0; c <= nc; ++c) g.fillRect (r.getX() + numW + c * cw - 2 * s, r.getY(), jmax (1.0f, s), r.getHeight());
+
+        auto noteText = [] (int midi) { String n = noteNamesSharp()[((midi % 12) + 12) % 12]; if (n.length() == 1) n << "-"; return n + String (midi / 12 - 1); };
+        auto any = [&] (const std::vector<double>& list, double a, double b) { auto it = std::lower_bound (list.begin(), list.end(), a); return it != list.end() && *it < b; };
+        g.setFont (fnt);
+        for (int row = 0; row < visible; ++row)
+        {
+            const int64 step = cur + (row - curRow);
+            const double a = (step - d.info.startPpq * 4.0) * s16, b = a + s16;
+            const float y = r.getY() + row * rowH;
+            const int hexRow = (int) (((step % 64) + 64) % 64);
+            g.setColour (hexRow % 4 == 0 ? st.accent : st.dim);
+            g.drawText (String::toHexString (hexRow).toUpperCase().paddedLeft ('0', 2), Rectangle<float> (r.getX(), y, numW, rowH), Justification::centredLeft, false);
+            if (b <= 0 || a >= d.duration) continue;
+
+            String cells[6];
+            int inst[6] = { 1, 2, 3, 3, 4, 5 };
+            if (any (d.kicks, a, b)) cells[0] = "C-4";
+            {
+                const float hz = d.bassHz[(size_t) d.frameIndex (a + s16 * 0.5)];
+                const float prevHz = d.bassHz[(size_t) d.frameIndex (jmax (0.0, a - s16 * 0.5))];
+                if (hz > 0 && (std::abs (hz - prevHz) > hz * 0.03f || any (d.kicks, a, b)))
+                    cells[1] = noteText ((int) std::round (69 + 12 * std::log2 (hz / 440.0)));
+            }
+            if (rc.midi != nullptr && ! rc.midi->notes.empty())
+            {
+                const double len = rc.midi->lengthQuarters;
+                const double qa = std::fmod (jmax (0.0, (st.midiAlign == midiFromSongPosition ? d.info.startPpq : 0.0) + a / d.secondsPerBeat()), len);
+                const double qb = qa + 0.25;
+                std::vector<int> starts;
+                for (auto& nt : rc.midi->notes) if (nt.start >= qa - 1e-6 && nt.start < qb - 1e-6) starts.push_back (nt.note);
+                std::sort (starts.begin(), starts.end());
+                if (starts.size() >= 1) cells[2] = noteText (starts[0]);
+                if (starts.size() >= 2) cells[3] = noteText (starts[1]);
+                if (starts.size() >= 3) cells[4] = noteText (starts.back());
+            }
+            else if (any (d.hits, a, b))
+            {
+                const auto& ch = d.chroma[(size_t) d.frameIndex (a + s16 * 0.5)];
+                const int pc = (int) (std::max_element (ch.begin(), ch.end()) - ch.begin());
+                cells[2] = noteText (60 + pc);
+            }
+            if (any (d.hits, a, b) && ! any (d.kicks, a, b)) cells[5] = "C-4";
+            const int vol = jlimit (16, 64, (int) (d.frameValue (d.rmsL, a + s16 * 0.5) * 200.0f));
+            for (int c = 0; c < nc; ++c)
+            {
+                auto cell = Rectangle<float> (r.getX() + numW + c * cw, y, cw, rowH);
+                if (cells[c].isEmpty())
+                {
+                    g.setColour (st.dim.withAlpha (0.45f));
+                    g.drawText ("--- -- --", cell, Justification::centredLeft, false);
+                    continue;
+                }
+                AttributedString as;
+                as.append (cells[c] + " ", fnt, st.text);
+                as.append (String (inst[c]).paddedLeft ('0', 2) + " ", fnt, st.accent);
+                as.append (String::toHexString (vol).toUpperCase(), fnt, st.accent2);
+                as.setJustification (Justification::centredLeft);
+                as.setWordWrap (AttributedString::none);
+                as.draw (g, cell);
+            }
+        }
+    }
+
+    /** Vertical mirrored waveform flowing into a playhead line. */
+    void cardSpineBody (Rectangle<float> r)
+    {
+        const double ahead = 2.0, behind = 0.8;
+        const float lineY = r.getY() + r.getHeight() * 0.72f;
+        auto yOf = [&] (double tt) { return tt >= t ? lineY - (float) ((tt - t) / ahead) * (lineY - r.getY())
+                                                    : lineY + (float) ((t - tt) / behind) * (r.getBottom() - lineY); };
+        float mx = 1e-4f;
+        for (auto v : d.ovRms) mx = jmax (mx, v);
+        auto widthAt = [&] (double tt)
+        {
+            if (tt < 0 || tt > d.duration) return 0.0f;
+            const int b = jlimit (0, AnalysisData::kOverview - 1, (int) (tt / d.duration * AnalysisData::kOverview));
+            return d.ovRms[(size_t) b] / mx * r.getWidth() * 0.48f;
+        };
+        auto shape = [&] (double t0, double t1)
+        {
+            Path p;
+            const int n = 70;
+            for (int i = 0; i <= n; ++i) { const double tt = t0 + (t1 - t0) * i / n; const float w = widthAt (tt); const auto pt = Point<float> (r.getCentreX() - w, yOf (tt)); if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt); }
+            for (int i = n; i >= 0; --i) { const double tt = t0 + (t1 - t0) * i / n; p.lineTo (r.getCentreX() + widthAt (tt), yOf (tt)); }
+            p.closeSubPath();
+            return p;
+        };
+        g.setColour (st.accent.withAlpha (0.3f));
+        g.fillPath (shape (t, t + ahead));
+        g.setColour (st.accent);
+        g.fillPath (shape (t - behind, t));
+        g.setColour (st.accent2);
+        g.fillRect (r.getX(), lineY - 1.5f * s, r.getWidth(), 3 * s);
+    }
+
+    /** Glossy slab hanging on chains with the waveform cut into it. */
+    void cardPendantBody (Rectangle<float> r)
+    {
+        const float swing = 0.05f * std::sin ((float) (beatPos() * MathConstants<double>::pi * 0.5)) + 0.03f * kick * react;
+        auto slab = r.withSizeKeepingCentre (r.getWidth() * 0.78f, jmin (r.getHeight() * 0.5f, r.getWidth() * 0.26f)).translated (0, r.getHeight() * 0.06f);
+        Graphics::ScopedSaveState ss (g);
+        g.addTransform (AffineTransform::rotation (-0.12f + swing, slab.getCentreX(), slab.getCentreY()));
+        // chains
+        auto chain = [&] (Point<float> a, Point<float> b)
+        {
+            const float len = a.getDistanceFrom (b);
+            const int links = jmax (2, (int) (len / (26 * s)));
+            for (int i = 0; i < links; ++i)
+            {
+                const auto p = a + (b - a) * ((i + 0.5f) / links);
+                const float ang = std::atan2 (b.y - a.y, b.x - a.x);
+                Path link;
+                link.addRoundedRectangle (-15 * s, (i % 2 ? -4.0f : -8.0f) * s, 30 * s, (i % 2 ? 8.0f : 16.0f) * s, 7 * s);
+                link.applyTransform (AffineTransform::rotation (ang).translated (p));
+                g.setColour (st.accent.darker (0.3f));
+                g.strokePath (link, PathStrokeType (5 * s));
+                g.setColour (st.accent2.withAlpha (0.8f));
+                g.strokePath (link, PathStrokeType (1.6f * s));
+            }
+        };
+        chain (slab.getTopLeft().translated (20 * s, 10 * s), { r.getX() - 40 * s, r.getY() - 40 * s });
+        chain (slab.getTopRight().translated (-20 * s, 10 * s), { r.getRight() + 40 * s, r.getY() - 30 * s });
+        // body with glossy gradient
+        const float rad = slab.getHeight() * 0.22f;
+        ColourGradient body (st.accent2, 0, slab.getY(), st.accent.darker (0.4f), 0, slab.getBottom(), false);
+        body.addColour (0.35, st.accent);
+        g.setGradientFill (body);
+        g.fillRoundedRectangle (slab, rad);
+        g.setColour (Colours::white.withAlpha (0.35f));
+        g.fillRoundedRectangle (slab.reduced (rad * 0.6f, 0).withHeight (slab.getHeight() * 0.12f).translated (0, slab.getHeight() * 0.06f), rad * 0.3f);
+        // label strip + waveform window
+        auto inner = slab.reduced (slab.getWidth() * 0.05f, slab.getHeight() * 0.14f);
+        auto lab = inner.removeFromTop (inner.getHeight() * 0.18f);
+        g.setColour (Colours::black.withAlpha (0.75f));
+        g.setFont (FontBank::get().font (6, {}, lab.getHeight() * 0.9f));
+        g.drawText (st.title.toUpperCase() + "  " + String (roundToInt (d.info.bpm)) + "BPM  BAR " + String (songBar (t)), lab, Justification::centredLeft, true);
+        const double win = d.secondsPerBar() * 2.0;
+        const double t0 = t - win * 0.6;
+        const int cols = jmax (8, (int) (inner.getWidth() / (3 * s)));
+        g.setColour (Colours::black.withAlpha (0.85f));
+        for (int i = 0; i < cols; ++i)
+        {
+            const double tt = t0 + win * i / cols;
+            if (tt < 0 || tt > d.duration) continue;
+            const int b = jlimit (0, AnalysisData::kOverview - 1, (int) (tt / d.duration * AnalysisData::kOverview));
+            const float v = jmin (1.0f, (d.ovMax[(size_t) b] - d.ovMin[(size_t) b]) * 0.6f);
+            const float h = v * inner.getHeight() * 0.95f;
+            g.fillRect (inner.getX() + inner.getWidth() * i / cols, inner.getCentreY() - h * 0.5f, jmax (1.0f, inner.getWidth() / cols * 0.7f), h);
+        }
+        const float px = inner.getX() + inner.getWidth() * 0.6f;
+        g.setColour (Colours::white);
+        g.fillRect (px - 3 * s, slab.getY() + 4 * s, 6 * s, slab.getHeight() - 8 * s);
+    }
+
+    /** Ringed planet made of noise pixels; ring segments light up with the spectrum. */
+    void cardPlanetBody (Rectangle<float> r)
+    {
+        const auto c = r.getCentre().translated (0, r.getHeight() * 0.04f);
+        const float R = jmin (r.getWidth() * 0.22f, r.getHeight() * 0.38f) * (1.0f + 0.02f * kick * react);
+        const auto& sp = d.spectrum[(size_t) d.frameIndex (t)];
+        const float tiltA = -0.28f;
+        const float ringRx = R * 2.2f, ringRy = R * 0.62f;
+        const int segs = 16;
+        auto ringPoint = [&] (float rx, float ry, float a)
+        {
+            const Point<float> p (std::cos (a) * rx, std::sin (a) * ry);
+            return c + Point<float> (p.x * std::cos (tiltA) - p.y * std::sin (tiltA), p.x * std::sin (tiltA) + p.y * std::cos (tiltA));
+        };
+        auto drawRings = [&] (bool front)
+        {
+            for (int ring = 0; ring < 5; ++ring)
+            {
+                const float k = 0.82f + ring * 0.11f;
+                for (int sgm = 0; sgm < segs; ++sgm)
+                {
+                    const float a0 = MathConstants<float>::twoPi * sgm / segs, a1 = a0 + MathConstants<float>::twoPi / segs * (ring == 0 ? 0.8f : 0.8f);
+                    const bool isFront = std::sin ((a0 + a1) * 0.5f) > 0;
+                    if (isFront != front) continue;
+                    float v = sp[(size_t) jmin (AnalysisData::kBands - 1, (sgm * 4 + ring * 3) % AnalysisData::kBands)];
+                    if (ring == 0) v = 1.25f;          // the main ring is always whole
+                    else if (v < 0.25f) continue;
+                    Path arc;
+                    const int n = 10;
+                    for (int i = 0; i <= n; ++i)
+                    {
+                        const auto pt = ringPoint (ringRx * k, ringRy * k, a0 + (a1 - a0) * (i / (float) n) * jmax (0.25f, v));
+                        if (i == 0) arc.startNewSubPath (pt); else arc.lineTo (pt);
+                    }
+                    g.setColour (st.text.withAlpha (ring == 0 ? 0.9f : 0.35f + 0.6f * v));
+                    g.strokePath (arc, PathStrokeType ((ring == 0 ? 3.0f : 1.6f + 3.0f * v) * s));
+                }
+            }
+        };
+        drawRings (false);
+        // the planet: grid of noise pixels, a bright band drifting across
+        Graphics::ScopedSaveState ss (g);
+        {
+            Path disc; disc.addEllipse (c.x - R, c.y - R, R * 2, R * 2);
+            g.setColour (st.bg1);
+            g.fillPath (disc);
+            g.reduceClipRegion (disc);
+            const float px = jmax (2.0f, 5 * s);
+            const int frame = (int) std::floor (t * 12.0);
+            for (float y = c.y - R; y < c.y + R; y += px)
+                for (float x = c.x - R; x < c.x + R; x += px)
+                {
+                    const float ny = (y - c.y) / R;
+                    const float band = std::exp (-std::pow ((ny + 0.1f - 0.3f * std::sin ((float) t * 0.3f) + (x - c.x) / R * 0.25f) * 4.0f, 2.0f));
+                    const float n = hash01 ((int) (x / px) + frame, (int) (y / px));
+                    const float level = jmin (1.0f, n * (0.35f + 0.9f * band) * (0.6f + 0.8f * d.frameValue (d.mid, t) * 4.0f));
+                    if (level < 0.12f) continue;
+                    g.setColour (st.text.withAlpha (level));
+                    g.fillRect (x, y, px * 0.9f, px * 0.9f);
+                }
+        }
+        g.restoreState(); g.saveState();
+        drawRings (true);
+        // tick numbers + note labels
+        g.setFont (body (13));
+        for (int i = 0; i < 16; ++i)
+        {
+            const float a = MathConstants<float>::twoPi * i / 16.0f;
+            const auto pt = ringPoint (ringRx * 1.38f, ringRy * 1.6f, a);
+            g.setColour (st.dim);
+            g.drawText (String (12 + i), Rectangle<float> (36 * s, 18 * s).withCentre (pt), Justification::centred, false);
+        }
+        // playhead tick on the outer ring
+        const float pa = MathConstants<float>::twoPi * (float) std::fmod (beatPos() / (d.info.beatsPerBar * 2.0), 1.0) + MathConstants<float>::halfPi;
+        const auto ph = ringPoint (ringRx * 1.26f, ringRy * 1.26f, pa);
+        g.setColour (st.text);
+        g.fillEllipse (Rectangle<float> (10 * s, 10 * s).withCentre (ph));
+        g.drawLine (ph.x, ph.y, ph.x + 8 * s, ph.y + 50 * s, 2 * s);
+    }
+
+    /** Laser vectorscope: the stereo signal as glowing lines. */
+    void cardLaserBody (Rectangle<float> r)
+    {
+        const auto c = r.getCentre();
+        const float R = jmin (r.getWidth(), r.getHeight()) * 0.5f;
+        const int64 total = d.audio.getNumSamples();
+        const int64 end = jlimit ((int64) 0, total, d.sampleIndex (t));
+        const int len = 900;
+        auto* L = d.audio.getReadPointer (0);
+        auto* Rr = d.audio.getReadPointer (jmin (1, d.audio.getNumChannels() - 1));
+        float mx = 0.15f;
+        for (int64 i = jmax ((int64) 0, end - len); i < end; ++i) mx = jmax (mx, std::abs (L[i]), std::abs (Rr[i]));
+        const float k = R * 0.85f / mx;
+        Path p;
+        bool started = false;
+        for (int64 i = jmax ((int64) 0, end - len); i < end; i += 2)
+        {
+            const Point<float> pt (c.x + (Rr[i] - L[i]) * 0.7071f * k, c.y - (L[i] + Rr[i]) * 0.7071f * k);
+            if (! started) { p.startNewSubPath (pt); started = true; } else p.lineTo (pt);
+        }
+        if (! started) return;
+        p.applyTransform (AffineTransform::rotation (0.78f, c.x, c.y));   // diagonal, like a laser sweep
+        const float widths[] = { 14.0f, 6.0f, 2.2f, 0.9f };
+        const float alphas[] = { 0.08f, 0.2f, 0.55f, 0.9f };
+        for (int pass = 0; pass < 4; ++pass)
+        {
+            g.setColour ((pass == 3 ? st.accent.interpolatedWith (Colours::white, 0.7f) : st.accent).withAlpha (alphas[pass]));
+            g.strokePath (p, PathStrokeType (widths[pass] * s, PathStrokeType::curved, PathStrokeType::rounded));
+        }
+        // bright tips
+        const auto b = p.getBounds();
+        for (auto pt : { Point<float> (b.getX(), b.getBottom()), Point<float> (b.getRight(), b.getY()) })
+        {
+            g.setGradientFill (ColourGradient (Colours::white, pt.x, pt.y, st.accent.withAlpha (0.0f), pt.x + 18 * s, pt.y, true));
+            g.fillEllipse (pt.x - 18 * s, pt.y - 18 * s, 36 * s, 36 * s);
+        }
+    }
+
     void drawCard (int id, Rectangle<float> r)
     {
         String right;
@@ -1290,6 +2249,12 @@ struct Frame
             case cardText:   right = ""; break;
             case cardPulse:  right = "LIVE"; break;
             case cardChord:  right = rc.midi != nullptr ? "MIDI" : "AUDIO"; break;
+            case cardHighway:   right = "4 LANES"; break;
+            case cardParticles: right = String (roundToInt (d.info.bpm)) + " BPM  " + keyName (d.keyRoot, d.keyMinor); break;
+            case cardLayers:    right = "WAVE_SHAPE"; break;
+            case cardTracker:   right = "PATT " + String (songBar (t) / 4).paddedLeft ('0', 2); break;
+            case cardPlanet:    right = String (d.frameValue (d.lufsS, t), 1) + " dB"; break;
+            case cardLaser:     right = "X / Y"; break;
             default: break;
         }
         Dealt dealt (*this, r);
@@ -1321,6 +2286,17 @@ struct Frame
             case cardText:     cardTextBody (inner); break;
             case cardPulse:    cardPulseBody (inner); break;
             case cardChord:    cardChordBody (inner); break;
+            case cardHighway:   cardHighwayBody (inner); break;
+            case cardParticles: cardParticlesBody (inner); break;
+            case cardLayers:    cardLayersBody (inner); break;
+            case cardTimecode:  cardTimecodeBody (inner); break;
+            case cardInfo:      cardInfoBody (inner); break;
+            case cardMirror:    cardMirrorBody (inner); break;
+            case cardTracker:   cardTrackerBody (inner); break;
+            case cardSpine:     cardSpineBody (inner); break;
+            case cardPendant:   cardPendantBody (inner); break;
+            case cardPlanet:    cardPlanetBody (inner); break;
+            case cardLaser:     cardLaserBody (inner); break;
             default: break;
         }
     }
@@ -1494,7 +2470,17 @@ FrameLayout computeLayout (const Style& st, int W, int H)
     for (int id : st.orderedCards())
         if (st.hasCard (id)) { ordered.push_back (id); (cardIsWide (id) ? nWide : nSmall)++; }
 
-    auto weight = [] (int id) { return id == cardMidi ? 1.5f : id == cardBeat ? 1.35f : id == cardWave ? 0.65f : id == cardSpectrogram ? 0.9f : 1.0f; };
+    auto weight = [] (int id)
+    {
+        switch (id)
+        {
+            case cardMidi: return 1.5f;       case cardBeat: return 1.35f;     case cardWave: return 0.65f;
+            case cardSpectrogram: return 0.9f; case cardHighway: return 1.7f;  case cardParticles: return 1.9f;
+            case cardLayers: return 1.1f;     case cardTimecode: return 0.42f; case cardMirror: return 1.1f;
+            case cardTracker: return 2.2f;    case cardPendant: return 1.5f;   case cardPlanet: return 1.9f;
+            default: return 1.0f;
+        }
+    };
     using Row = std::vector<int>;
     auto place = [&] (Rectangle<float> a, const std::vector<Row>& rows)
     {
@@ -1968,6 +2954,117 @@ struct Intro
     }
 
     //==========================================================================
+    void flareScene (float p)
+    {
+        g.setColour (Colours::black);
+        g.fillRect (full());
+        const auto c = full().getCentre();
+        // light orbs streaking in from the top-right, landing near the title
+        for (int i = 0; i < 4; ++i)
+        {
+            const float local = jlimit (0.0f, 1.0f, (p - i * 0.08f) / 0.55f);
+            const float e = easeOutCubic (local);
+            const Point<float> from (W * 1.1f, -H * 0.1f), to (c.x + (i - 1.5f) * 70 * s, c.y + H * 0.14f);
+            const auto pos = from + (to - from) * e;
+            const Colour col = i == 0 ? Colours::white : (i == 1 ? st.accent : (i == 2 ? st.accent2 : Colour (0xffffb36b)));
+            const float rad = (26 + 10 * (i % 2)) * s;
+            const auto tail = pos + (from - to) * (0.35f * (1.0f - e) + 0.08f);
+            Path streak;
+            const auto dir = (tail - pos) / jmax (1.0f, pos.getDistanceFrom (tail));
+            const Point<float> nrm (-dir.y, dir.x);
+            streak.startNewSubPath (pos + nrm * rad * 0.8f);
+            streak.lineTo (tail + nrm * rad * 2.0f);
+            streak.lineTo (tail - nrm * rad * 2.0f);
+            streak.lineTo (pos - nrm * rad * 0.8f);
+            streak.closeSubPath();
+            g.setGradientFill (ColourGradient (col.withAlpha (0.55f), pos.x, pos.y, col.withAlpha (0.0f), tail.x, tail.y, false));
+            g.fillPath (streak);
+            for (int k = 3; k >= 1; --k)
+            {
+                const float rr = rad * (1.0f + k);
+                g.setGradientFill (ColourGradient (col.withAlpha (0.55f / k), pos.x, pos.y, col.withAlpha (0.0f), pos.x + rr, pos.y, true));
+                g.fillEllipse (pos.x - rr, pos.y - rr, rr * 2, rr * 2);
+            }
+        }
+        // anamorphic streak + title
+        const float ta = jlimit (0.0f, 1.0f, (p - 0.45f) / 0.3f);
+        g.setGradientFill (ColourGradient (st.accent.withAlpha (0.0f), 0, c.y + 40 * s, st.accent.withAlpha (0.6f * ta), c.x, c.y + 40 * s, false));
+        g.fillRect (0.0f, c.y + 38 * s, c.x, 4 * s);
+        g.setGradientFill (ColourGradient (st.accent.withAlpha (0.6f * ta), c.x, c.y + 40 * s, st.accent.withAlpha (0.0f), (float) W, c.y + 40 * s, false));
+        g.fillRect (c.x, c.y + 38 * s, c.x, 4 * s);
+        const String title = st.title.toUpperCase();
+        auto f = fitted (FontBank::get().font (6, {}, 10), title, W * 0.8f, 90 * s);
+        // letter spacing opens up as it fades in
+        f = f.withExtraKerningFactor (0.35f * (1.0f - easeOutCubic (ta)) + 0.15f);
+        g.setFont (f);
+        g.setColour (Colours::white.withAlpha (ta));
+        g.drawText (title, full().translated (0, -10 * s), Justification::centred, false);
+        g.setFont (FontBank::get().font (6, {}, 26 * s));
+        g.setColour (st.dim.withAlpha (ta));
+        g.drawText (meta(), full().translated (0, 60 * s), Justification::centred, false);
+    }
+
+    void hudScene (float p)
+    {
+        g.setColour (st.bg1);
+        g.fillRect (full());
+        const auto c = full().getCentre();
+        // brackets converge on the centre and lock
+        const float lock = easeOutCubic (jmin (1.0f, p / 0.35f));
+        const float bw = W * (0.9f - 0.45f * lock), bh = H * (0.9f - 0.62f * lock);
+        auto box = Rectangle<float> (bw, bh).withCentre (c);
+        const float L = 40 * s;
+        Path b;
+        auto corner = [&] (Point<float> q, float dx, float dy)
+        {
+            b.startNewSubPath (q.x + dx * L, q.y);
+            b.lineTo (q);
+            b.lineTo (q.x, q.y + dy * L);
+        };
+        corner (box.getTopLeft(), 1, 1); corner (box.getTopRight(), -1, 1);
+        corner (box.getBottomLeft(), 1, -1); corner (box.getBottomRight(), -1, -1);
+        g.setColour (st.accent);
+        g.strokePath (b, PathStrokeType (4 * s));
+        // crosshair + rotating arc
+        Path arc;
+        arc.addCentredArc (c.x, c.y, box.getWidth() * 0.32f, box.getWidth() * 0.32f, (float) T * 2.0f, 0, 2.2f * lock, true);
+        g.strokePath (arc, PathStrokeType (3 * s));
+        g.setColour (st.text);
+        g.drawLine (c.x - 12 * s, c.y, c.x + 12 * s, c.y, 2 * s);
+        g.drawLine (c.x, c.y - 12 * s, c.x, c.y + 12 * s, 2 * s);
+        // readouts typed out after the lock
+        const Font mono = FontBank::get().font (6, {}, 26 * s);
+        const String lines[] = { "TARGET  " + st.title.toUpperCase(),
+                                 "TEMPO   " + String (d.info.bpm, 1) + " BPM",
+                                 "KEY     " + keyName (d.keyRoot, d.keyMinor),
+                                 "LENGTH  " + String (d.bars(), 1) + " BARS",
+                                 "LEVEL   " + String (d.integratedLufs, 1) + " LUFS" };
+        g.setFont (mono);
+        float y = box.getBottom() + 30 * s;
+        for (int i = 0; i < 5; ++i)
+        {
+            const float from = 0.35f + i * 0.1f;
+            const float k = jlimit (0.0f, 1.0f, (p - from) / 0.12f);
+            if (k <= 0) break;
+            const String txt = lines[i].substring (0, (int) std::ceil (lines[i].length() * k));
+            g.setColour (i == 0 ? st.accent : st.text);
+            g.drawText (txt, Rectangle<float> (box.getX(), y, box.getWidth() + 200 * s, 34 * s), Justification::centredLeft, false);
+            y += 36 * s;
+        }
+        // ruler ticks along the top
+        for (int i = 0; i <= 40; ++i)
+        {
+            const float x = W * 0.08f + (W * 0.84f) * i / 40.0f;
+            const float h = (i % 5 == 0 ? 14.0f : 7.0f) * s;
+            g.setColour (st.dim.withAlpha (i / 40.0f <= p ? 1.0f : 0.25f));
+            g.fillRect (x, H * 0.08f, jmax (1.0f, 1.5f * s), h);
+        }
+        g.setColour (st.accent);
+        g.setFont (FontBank::get().font (6, {}, 20 * s));
+        g.drawText ("SYS " + String (roundToInt (p * 100)).paddedLeft ('0', 3) + "%", Rectangle<float> (W * 0.08f, H * 0.08f + 20 * s, 300 * s, 30 * s), Justification::centredLeft, false);
+    }
+
+    //==========================================================================
     void scene (float p)
     {
         switch (st.intro)
@@ -1976,6 +3073,8 @@ struct Intro
             case introTypewriter: typewriterScene (p); break;
             case introCountdown:  countdownScene (p); break;
             case introIris:       irisScene (p); break;
+            case introFlare:      flareScene (p); break;
+            case introHudBoot:    hudScene (p); break;
             default: break;
         }
     }
@@ -2010,9 +3109,13 @@ struct Intro
         {
             case introSlam:
             case introCountdown:
+            case introFlare:
+            case introHudBoot:
             {
                 const float e = easeInCubic (x);
-                const float sc = st.intro == introSlam ? 1.0f + 0.4f * e : 1.0f + 4.0f * e * e;
+                const float sc = st.intro == introSlam ? 1.0f + 0.4f * e
+                               : st.intro == introFlare ? 1.0f + 0.15f * e
+                               : st.intro == introHudBoot ? 1.0f + 2.5f * e * e : 1.0f + 4.0f * e * e;
                 Graphics::ScopedSaveState ss (g);
                 g.addTransform (AffineTransform::scale (sc, sc, c.x, c.y));
                 g.beginTransparencyLayer (1.0f - easeOutCubic (x));
@@ -2072,6 +3175,7 @@ void renderFrame (Graphics& g, int w, int h, const RenderContext& rc)
         Intro intro (g, w, h, inner, it, T);
         intro.draw();
     }
+    Frame::overlays (g, w, h, *rc.style, T);
     if (rc.watermark) drawWatermark (g, w, h);
 }
 

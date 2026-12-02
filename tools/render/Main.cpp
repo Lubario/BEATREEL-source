@@ -47,6 +47,7 @@ int main (int argc, char* argv[])
               << "  int " << String (data->integratedLufs, 1) << " LUFS  kicks " << (int) data->kicks.size() << "  hits " << (int) data->hits.size() << "\n";
 
     Style st = makeLook (opt ("--look").getIntValue());
+    st.useLookCards (st);
     if (auto r = opt ("--random"); r.isNotEmpty()) { Random rng (r.getLargeIntValue()); randomise (st, rng); }
     st.title = opt ("--title").isNotEmpty() ? opt ("--title") : (info.title.isNotEmpty() ? info.title : String ("UNTITLED"));
     if (auto as = opt ("--aspect"); as.isNotEmpty())
@@ -57,7 +58,7 @@ int main (int argc, char* argv[])
     {
         st.cards = 0;
         StringArray order;   // the listed order becomes the card order
-        for (auto& n : StringArray::fromTokens (v.toUpperCase(), ",", {}))
+        for (auto& n : StringArray::fromTokens (v.toUpperCase(), ",", {}))   // e.g. PIANO,TEMPO
             for (int i = 0; i < kNumCards; ++i) if (n.trim() == cardName (i)) { st.setCard (i, true); order.add (String (i)); }
         st.cardOrder = order.joinIntoString (",");
     }
@@ -93,7 +94,10 @@ int main (int argc, char* argv[])
             for (int asp = 0; asp < kNumAspects; ++asp)
             {
                 Style sw = makeLook (look);
-                sw.cards = (1u << kNumCards) - 1;
+                sw.cards = ~(uint64) 0 >> (64 - kNumCards);
+                sw.frame = (look + asp) % kNumFrames;
+                sw.grain = 0.3f; sw.scanlines = (asp % 2) * 0.2f; sw.vignette = 0.5f; sw.ascii = (look % 2) * 0.4f; sw.tornEdges = look % 3 == 0;
+                sw.background = (look + asp) % kNumBackgrounds;
                 sw.intro = (look + asp) % kNumIntros;
                 sw.introMode = look % 2;
                 sw.zoomMode = (look + asp) % kNumZoomModes;
